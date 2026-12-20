@@ -90,6 +90,9 @@ include_sessions=$(get_tmux_option "@tea-include-sessions" "$DEFAULT_INCLUDE_SES
 custom_agent_patterns=$(get_tmux_option "@tea-agent-patterns" "")
 
 default_agent_patterns="antigravity|agy|aider|claude|copilot|codex|goose|interpreter|cline|cursor|windsurf|devin|openhands|swe-agent|autogpt"
+# Match only the command in "target - command (path)". On macOS, tmux can
+# truncate the underlying atlassian_cli_rovodev executable to 15 characters.
+default_agent_patterns+="| - (rovo|rovodev|atlassian_cli_rovodev|atlassian_cli_r) "
 if [[ -n "$custom_agent_patterns" ]]; then
     agent_patterns="${default_agent_patterns}|${custom_agent_patterns}"
 else

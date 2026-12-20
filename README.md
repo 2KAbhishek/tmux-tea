@@ -177,10 +177,12 @@ set -g @tea-include-sessions "true"
 
 #### configurable AI agent mode patterns
 
-Custom AI agent process names can be added to be detected in AI Agent Mode (`tea -a` / `Ctrl+a`):
+AI Agent Mode (`tea -a` / `Ctrl+a`) recognizes Atlassian Rovo panes when tmux reports
+`rovo`, `rovodev`, `atlassian_cli_rovodev`, or the shortened macOS name `atlassian_cli_r`.
+You can add custom patterns for other agents:
 
 ```tmux
-# Default: antigravity|agy|aider|claude|copilot|codex|goose|interpreter|cline|cursor|windsurf|devin|openhands|swe-agent|autogpt
+# Default agents: antigravity|agy|aider|claude|copilot|codex|goose|interpreter|cline|cursor|windsurf|devin|openhands|swe-agent|autogpt|rovo|rovodev
 set -g @tea-agent-patterns "my-custom-bot|custom-agent"
 ```
 
