@@ -177,11 +177,11 @@ set -g @tea-include-sessions "true"
 
 #### configurable AI agent mode patterns
 
-Custom AI agent process names can be added to be detected in AI Agent Mode (`tea -a` / `Ctrl+a`):
+Add custom AI agent process names as a comma- or pipe-separated list (regex supported) for AI Agent Mode (`tea -a` / `Ctrl+a`). Patterns are matched case-insensitively against the pane command name only (not session names or paths):
 
 ```tmux
-# Default: antigravity|agy|aider|claude|copilot|codex|goose|interpreter|cline|cursor|windsurf|devin|openhands|swe-agent|autogpt
-set -g @tea-agent-patterns "my-custom-bot|custom-agent"
+# Default: antigravity,agy,aider,claude,copilot,codex,goose,interpreter,cline,cursor,windsurf,devin,openhands,swe-agent,autogpt,rovo,atlassian_cli_r,gemini,opencode,qwen,kimi,kiro,^amp$,^droid$,crush,vibe,hermes,grok,kilo,^agent$,^pi$,^omp$
+set -g @tea-agent-patterns "my-custom-bot,custom-agent"
 ```
 
 #### full session names

@@ -9,6 +9,7 @@ readonly DEFAULT_SESSION_NAME_STYLE="basename"
 readonly DEFAULT_FZF_TMUX_OPTIONS="-p 90%"
 readonly DEFAULT_EZA_OPTIONS="-ahlT -L=2 -s=extension --group-directories-first --icons --git --git-ignore --no-user --color=always --color-scale=all --color-scale-mode=gradient"
 readonly DEFAULT_INCLUDE_SESSIONS="true"
+readonly DEFAULT_AGENT_PATTERNS="antigravity,agy,aider,claude,copilot,codex,goose,interpreter,cline,cursor,windsurf,devin,openhands,swe-agent,autogpt,rovo,atlassian_cli_r,gemini,opencode,qwen,kimi,kiro,^amp$,^droid$,crush,vibe,hermes,grok,kilo,^agent$,^pi$,^omp$"
 
 readonly PROMPT='  '
 readonly MARKER=''
@@ -88,13 +89,8 @@ default_command=$(get_tmux_option "@tea-default-command" "")
 eza_options=$(get_tmux_option "@tea-eza-options" "$DEFAULT_EZA_OPTIONS")
 include_sessions=$(get_tmux_option "@tea-include-sessions" "$DEFAULT_INCLUDE_SESSIONS")
 custom_agent_patterns=$(get_tmux_option "@tea-agent-patterns" "")
-
-default_agent_patterns="antigravity|agy|aider|claude|copilot|codex|goose|interpreter|cline|cursor|windsurf|devin|openhands|swe-agent|autogpt"
-if [[ -n "$custom_agent_patterns" ]]; then
-    agent_patterns="${default_agent_patterns}|${custom_agent_patterns}"
-else
-    agent_patterns="$default_agent_patterns"
-fi
+agent_patterns=$(printf '%s,%s\n' "$DEFAULT_AGENT_PATTERNS" "$custom_agent_patterns" | tr ',|' '\n' | sed -E 's/^[[:space:]]+|[[:space:]]+$//g; /^$/d' | paste -sd '|' -)
+escaped_agent_patterns="${agent_patterns//\'/\'\\\'\'}"
 
 session_preview_cmd="tmux capture-pane -ep -t \$(echo {} | awk '{print \$1}')"
 git_preview_cmd="sh -c 'p=\"\${1/#\\~/\$HOME}\"; if command -v repowatch &>/dev/null; then repowatch --preview-helper \"\$p\"; else git -c color.status=always --no-optional-locks -C \"\$p\" status -sb 2>/dev/null && echo && git -c color.ui=always --no-optional-locks -C \"\$p\" log -n 5 --graph --pretty=format:\"%C(yellow)%h%Creset %C(cyan)%cr%Creset %s\" 2>/dev/null; fi' _ {}"
@@ -109,7 +105,7 @@ preview="$session_preview_cmd 2>/dev/null || $dir_preview_cmd"
 
 window_reload_cmd="tmux list-windows -a -F '#{window_activity} #{session_name}:#{window_index} #{window_name} #{pane_current_path}' | sort -nr | awk -v home=\"\$HOME\" '{ sub(\"^\" home, \"~\", \$4); n = split(\$4, segs, \"/\"); short = (n >= 2) ? segs[n-1] \"/\" segs[n] : \$4; print \$2 \" - \" \$3 \" (\" short \")\"; }'"
 pane_reload_cmd="tmux list-panes -a -F '#{window_activity} #{session_name}:#{window_index}.#{pane_index} #{pane_current_command} #{pane_current_path}' | sort -nr | awk -v home=\"\$HOME\" '{ sub(\"^\" home, \"~\", \$4); n = split(\$4, segs, \"/\"); short = (n >= 2) ? segs[n-1] \"/\" segs[n] : \$4; print \$2 \" - \" \$3 \" (\" short \")\"; }'"
-agent_reload_cmd="${pane_reload_cmd} | grep -iE '$agent_patterns'"
+agent_reload_cmd="${pane_reload_cmd} | TEA_AGENT_PATTERNS='${escaped_agent_patterns}' awk 'tolower(\$3) ~ tolower(ENVIRON[\"TEA_AGENT_PATTERNS\"])'"
 session_reload_cmd="curr=\$(tmux display-message -p '#S' 2>/dev/null); tmux list-sessions -F '#{?session_last_attached,#{session_last_attached},#{session_created}} #{session_name}' 2>/dev/null | sort -nr | awk '{print \$2}' | if [[ -n \"\$curr\" ]]; then grep -v -F -x \"\$curr\"; else cat; fi"
 git_reload_cmd="if command -v repowatch &>/dev/null; then repowatch --scan-helper \"$find_path\" true false $git_depth 2>/dev/null | sed '1,3d' | awk -F'\t' '\$NF ~ /^\// {print \$NF}' | sed -e \"$home_replacer\"; else fd -H -d $git_depth '^\.git$' \"$find_path\" 2>/dev/null | sed -E 's|/\.git/?$||' | sort -u | sed -e \"$home_replacer\"; fi"
 dirty_reload_cmd="if command -v repowatch &>/dev/null; then repowatch --scan-helper \"$find_path\" true true $git_depth 2>/dev/null | sed '1,3d' | awk -F'\t' '\$NF ~ /^\// {print \$NF}' | sed -e \"$home_replacer\"; else fd -H -d $git_depth '^\.git$' \"$find_path\" 2>/dev/null | sed -E 's|/\.git/?$||' | sort -u | while IFS= read -r r; do [ -n \"\$r\" ] && [ -n \"\$(git -C \"\$r\" status --porcelain 2>/dev/null)\" ] && echo \"\$r\"; done | sed -e \"$home_replacer\"; fi"
@@ -169,7 +165,7 @@ get_panes_results() {
 }
 
 get_agent_results() {
-    format_pane_targets | grep -iE "$agent_patterns"
+    format_pane_targets | TEA_AGENT_PATTERNS="$agent_patterns" awk 'tolower($3) ~ tolower(ENVIRON["TEA_AGENT_PATTERNS"])'
 }
 
 get_zoxide_results() {
