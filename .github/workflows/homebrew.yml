@@ -1,0 +1,24 @@
+name: Bump Homebrew Formula
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  homebrew:
+    name: Update 2KAbhishek/homebrew-tap
+    runs-on: ubuntu-latest
+    steps:
+      - name: Bump tmux-tea formula
+        uses: mislav/bump-homebrew-formula-action@v4
+        with:
+          formula-name: tmux-tea
+          homebrew-tap: 2KAbhishek/homebrew-tap
+          push-to: 2KAbhishek/homebrew-tap
+          base-branch: main
+          create-branch: true
+          create-pullrequest: true
+          tag-name: ${{ github.event.release.tag_name }}
+          download-url: https://github.com/2KAbhishek/tmux-tea/archive/refs/tags/${{ github.event.release.tag_name }}.tar.gz
+        env:
+          COMMITTER_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
