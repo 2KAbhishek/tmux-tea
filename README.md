@@ -52,6 +52,14 @@ It's a one key solution to all your tmux session needs.
 
 ### 🚀 Installation
 
+#### 🍺 Homebrew (macOS arm64 & Linux)
+
+```bash
+brew install 2KAbhishek/tap/tmux-tea
+```
+
+#### 🛠️ From Source
+
 Add the following to your `~/.tmux.conf`
 
 ```bash
