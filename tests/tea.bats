@@ -558,7 +558,7 @@ esac
             grep -Fxq -- "--id-nth=1" "$log_file"
         fi
 
-        grep -Fxq -- 'every(2):bg-transform:[[ "$FZF_PROMPT" == ** ]] && echo refresh-preview || true' "$log_file"
+        grep -Fxq -- 'every(2):bg-transform:case "$FZF_PROMPT" in **) echo refresh-preview ;; esac' "$log_file"
     }
 
     check_mode_flag -s "  " "$session_preview_cmd" no

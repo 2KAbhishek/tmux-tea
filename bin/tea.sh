@@ -766,7 +766,7 @@ else
             --bind "$refresh_bind"
         )
 
-        fzf_args+=(--bind 'every(2):bg-transform:[[ "$FZF_PROMPT" == ** ]] && echo refresh-preview || true')
+        fzf_args+=(--bind 'every(2):bg-transform:case "$FZF_PROMPT" in **) echo refresh-preview ;; esac')
 
         if ! fzf_has_custom_color; then
             fzf_args+=(--color="hl:reverse,hl+:bold:reverse,selected-hl:reverse")
