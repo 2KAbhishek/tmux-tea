@@ -184,7 +184,7 @@ esac
     [[ "$invoked" == *"--preview2"* ]]
     [[ "$invoked" == *"ctrl-v:toggle-preview2"* ]]
     [[ "$invoked" == *"ctrl-r:refresh-preview+refresh-preview2"* ]]
-    [[ "$invoked" == *"every(2):refresh-preview"* ]]
+    [[ "$invoked" == *"every(2):bg-transform:"* ]]
     [[ "$invoked" == *"--footer"* ]]
     [[ "$invoked" == *"--footer-border=inline"* ]]
     [[ "$invoked" == *"click-footer:transform("* ]]
@@ -227,7 +227,7 @@ esac
     [[ "$invoked" != *"--track"* ]]
     [[ "$invoked" != *"--ghost="* ]]
     [[ "$invoked" != *"--highlight-line"* ]]
-    [[ "$invoked" != *"every(2):refresh-preview"* ]]
+    [[ "$invoked" != *"every(2):"* ]]
     [[ "$invoked" != *"reload-sync("* ]]
     [[ "$invoked" != *"ctrl-v:"* ]]
     [[ "$invoked" != *"ctrl-r:"* ]]
@@ -542,7 +542,6 @@ esac
         local expected_prompt="$2"
         local expected_preview="$3"
         local expect_delim="$4"
-        local expect_live="$5"
         rm -f "$log_file"
 
         TMUX="fake_tmux_socket" run bash "$TEA_SCRIPT" "$flag"
@@ -559,29 +558,25 @@ esac
             grep -Fxq -- "--id-nth=1" "$log_file"
         fi
 
-        if [[ "$expect_live" == "yes" ]]; then
-            grep -Fxq -- "every(2):refresh-preview" "$log_file"
-        else
-            ! grep -Fxq -- "every(2):refresh-preview" "$log_file"
-        fi
+        grep -Fxq -- 'every(2):bg-transform:[[ "$FZF_PROMPT" == ** ]] && echo refresh-preview || true' "$log_file"
     }
 
-    check_mode_flag -s "  " "$session_preview_cmd" no no
-    check_mode_flag -w "  " "$session_preview_cmd" no no
-    check_mode_flag -p "  " "$session_preview_cmd" no no
-    check_mode_flag -a "  " "$session_preview_cmd" no yes
-    check_mode_flag -g "󰊢  " "$git_preview_cmd" yes no
-    check_mode_flag -d "  " "$git_preview_cmd" yes no
-    check_mode_flag -z "  " "$dir_preview_cmd" yes no
-    check_mode_flag -f "  " "$dir_preview_cmd" yes no
-    check_mode_flag --session "  " "$session_preview_cmd" no no
-    check_mode_flag --window "  " "$session_preview_cmd" no no
-    check_mode_flag --pane "  " "$session_preview_cmd" no no
-    check_mode_flag --agent "  " "$session_preview_cmd" no yes
-    check_mode_flag --git "󰊢  " "$git_preview_cmd" yes no
-    check_mode_flag --dirty "  " "$git_preview_cmd" yes no
-    check_mode_flag --zoxide "  " "$dir_preview_cmd" yes no
-    check_mode_flag --find "  " "$dir_preview_cmd" yes no
+    check_mode_flag -s "  " "$session_preview_cmd" no
+    check_mode_flag -w "  " "$session_preview_cmd" no
+    check_mode_flag -p "  " "$session_preview_cmd" no
+    check_mode_flag -a "  " "$session_preview_cmd" no
+    check_mode_flag -g "󰊢  " "$git_preview_cmd" yes
+    check_mode_flag -d "  " "$git_preview_cmd" yes
+    check_mode_flag -z "  " "$dir_preview_cmd" yes
+    check_mode_flag -f "  " "$dir_preview_cmd" yes
+    check_mode_flag --session "  " "$session_preview_cmd" no
+    check_mode_flag --window "  " "$session_preview_cmd" no
+    check_mode_flag --pane "  " "$session_preview_cmd" no
+    check_mode_flag --agent "  " "$session_preview_cmd" no
+    check_mode_flag --git "󰊢  " "$git_preview_cmd" yes
+    check_mode_flag --dirty "  " "$git_preview_cmd" yes
+    check_mode_flag --zoxide "  " "$dir_preview_cmd" yes
+    check_mode_flag --find "  " "$dir_preview_cmd" yes
 }
 
 @test "get_git_results and get_dirty_results fall back to fd and git without repowatch" {

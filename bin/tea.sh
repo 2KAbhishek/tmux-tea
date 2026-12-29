@@ -766,9 +766,7 @@ else
             --bind "$refresh_bind"
         )
 
-        if [[ "$initial_mode" == "agent" ]]; then
-            fzf_args+=(--bind "every(2):refresh-preview")
-        fi
+        fzf_args+=(--bind 'every(2):bg-transform:[[ "$FZF_PROMPT" == ** ]] && echo refresh-preview || true')
 
         if ! fzf_has_custom_color; then
             fzf_args+=(--color="hl:reverse,hl+:bold:reverse,selected-hl:reverse")
