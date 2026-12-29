@@ -243,11 +243,11 @@ show_dir() {
         read -ra opts <<< "$TEA_EZA_OPTIONS"
     fi
     if command -v eza &>/dev/null; then
-        eza "${opts[@]}" "$d"
+        eza "${opts[@]}" "$d" | head -n 150
     elif command -v exa &>/dev/null; then
-        exa "${opts[@]}" "$d"
+        exa "${opts[@]}" "$d" | head -n 150
     else
-        ls -la --color=always "$d"
+        ls -la --color=always "$d" | head -n 150
     fi
 }
 show_git() {
