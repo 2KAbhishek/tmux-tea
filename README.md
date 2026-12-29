@@ -37,7 +37,7 @@ It's a one key solution to all your tmux session needs.
 
 - **Fuzzy Search**: Integrations with fzf for intuitive session selection
 - **Smart Session Management**: Integrations with tmuxinator for session specific configs
-- **Session Previews**: Visual previews of existing sessions, git repositories, and directory contents
+- **Session Previews**: Dual previews (primary + prompt-aware `--preview2` context pane on `fzf 0.77+`) for sessions, AI agents (with live 2s refresh in `tea -a` on `fzf 0.73+`), git repositories, and directory contents
 - **Git & Repowatch Integration**: Direct repository switching and dirty project filtering
 - **Zoxide Integration**: Directory-based session creation with smart directory jumping
 - **Multiple Session Support**: Open multiple sessions at once by passing multiple arguments
@@ -46,7 +46,7 @@ It's a one key solution to all your tmux session needs.
 
 ### ⚡ Requirements
 
-- tmux, fd, fzf, zoxide (required)
+- tmux, fd, fzf, zoxide (required — `fzf 0.77+` unlocks `--preview2`, clickable footer, live Agent refresh, atomic mode switching, and built-in `--popup` with automatic fallback on older versions)
 - tmuxinator (for session layouts)
 - eza (for directory previews)
 
@@ -132,7 +132,11 @@ tea ~/code/frontend backend-service ~/docs
 - <kbd>Ctrl</kbd>+<kbd>p</kbd> - Pane mode (existing panes)
 - <kbd>Ctrl</kbd>+<kbd>a</kbd> - Agent mode (running AI agents)
 - <kbd>Ctrl</kbd>+<kbd>x</kbd> - Kill highlighted item (session, window, or pane)
+- <kbd>Ctrl</kbd>+<kbd>v</kbd> - Toggle secondary context preview (`fzf 0.77+`)
+- <kbd>Ctrl</kbd>+<kbd>r</kbd> - Refresh preview(s)
 - <kbd>Ctrl</kbd>+<kbd>t</kbd> - Toggle tea / exit
+
+On `fzf 0.65+`, mode shortcuts and icons in the inline footer are also clickable. In `tea -a` (Agent mode), the preview automatically refreshes every 2 seconds on `fzf 0.73+`. On `fzf 0.71+`, tea uses native `--popup` (translating `FZF_TMUX_OPTS`, default `center,90%`) and falls back to `fzf-tmux` on older versions.
 
 ### ⚙️ Configuration
 

@@ -21,6 +21,128 @@ home_replacer=""
 fzf_tmux_options=${FZF_TMUX_OPTS:-"$DEFAULT_FZF_TMUX_OPTIONS"}
 [[ "$HOME" =~ ^[a-zA-Z0-9_/.@-]+$ ]] && home_replacer="s|^$HOME/|~/|"
 
+detect_fzf_version() {
+    local raw=""
+    if command -v fzf &>/dev/null; then
+        raw="$(fzf --version 2>/dev/null)"
+        if [[ "$raw" =~ ^([0-9]+)\.([0-9]+)(\.([0-9]+))? ]]; then
+            printf '%s.%s.%s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[4]:-0}"
+            return 0
+        fi
+    fi
+    printf '0.0.0\n'
+}
+
+fzf_version="$(detect_fzf_version)"
+
+fzf_at_least() {
+    local req="$1"
+    local cur_maj=0 cur_min=0 cur_pat=0
+    local req_maj=0 req_min=0 req_pat=0
+    IFS=. read -r cur_maj cur_min cur_pat <<<"$fzf_version"
+    IFS=. read -r req_maj req_min req_pat <<<"$req"
+    cur_maj=${cur_maj:-0}; cur_min=${cur_min:-0}; cur_pat=${cur_pat:-0}
+    req_maj=${req_maj:-0}; req_min=${req_min:-0}; req_pat=${req_pat:-0}
+
+    if ((10#$cur_maj != 10#$req_maj)); then
+        ((10#$cur_maj > 10#$req_maj))
+    elif ((10#$cur_min != 10#$req_min)); then
+        ((10#$cur_min > 10#$req_min))
+    else
+        ((10#$cur_pat >= 10#$req_pat))
+    fi
+}
+
+fzf_has_custom_color() {
+    if [[ "${FZF_DEFAULT_OPTS:-}" == *"--color"* ]]; then
+        return 0
+    fi
+    if [[ -n "${FZF_DEFAULT_OPTS_FILE:-}" && -r "$FZF_DEFAULT_OPTS_FILE" ]] && grep -q -- '--color' "$FZF_DEFAULT_OPTS_FILE"; then
+        return 0
+    fi
+    return 1
+}
+
+translate_fzf_tmux_opts() {
+    local opts="$1"
+    local pos="center"
+    local size="" w="" h=""
+    local -a tokens=()
+    read -ra tokens <<<"$opts"
+    local i=0
+    while [[ $i -lt ${#tokens[@]} ]]; do
+        local tok="${tokens[$i]}"
+        case "$tok" in
+        -p)
+            pos="center"
+            if [[ $((i + 1)) -lt ${#tokens[@]} && "${tokens[$((i + 1))]}" != -* ]]; then
+                size="${tokens[$((i + 1))]}"
+                ((i++))
+            fi
+            ;;
+        -p*)
+            pos="center"
+            size="${tok#-p}"
+            ;;
+        -u)
+            pos="top"
+            if [[ $((i + 1)) -lt ${#tokens[@]} && "${tokens[$((i + 1))]}" != -* ]]; then
+                size="${tokens[$((i + 1))]}"
+                ((i++))
+            fi
+            ;;
+        -d)
+            pos="bottom"
+            if [[ $((i + 1)) -lt ${#tokens[@]} && "${tokens[$((i + 1))]}" != -* ]]; then
+                size="${tokens[$((i + 1))]}"
+                ((i++))
+            fi
+            ;;
+        -l)
+            pos="left"
+            if [[ $((i + 1)) -lt ${#tokens[@]} && "${tokens[$((i + 1))]}" != -* ]]; then
+                size="${tokens[$((i + 1))]}"
+                ((i++))
+            fi
+            ;;
+        -r)
+            pos="right"
+            if [[ $((i + 1)) -lt ${#tokens[@]} && "${tokens[$((i + 1))]}" != -* ]]; then
+                size="${tokens[$((i + 1))]}"
+                ((i++))
+            fi
+            ;;
+        -w)
+            if [[ $((i + 1)) -lt ${#tokens[@]} && "${tokens[$((i + 1))]}" != -* ]]; then
+                w="${tokens[$((i + 1))]}"
+                ((i++))
+            fi
+            ;;
+        -w*) w="${tok#-w}" ;;
+        -h)
+            if [[ $((i + 1)) -lt ${#tokens[@]} && "${tokens[$((i + 1))]}" != -* ]]; then
+                h="${tokens[$((i + 1))]}"
+                ((i++))
+            fi
+            ;;
+        -h*) h="${tok#-h}" ;;
+        esac
+        ((i++))
+    done
+
+    if [[ -n "$size" ]]; then
+        printf '%s,%s\n' "$pos" "$size"
+    elif [[ -n "$w" && -n "$h" ]]; then
+        printf '%s,%s,%s\n' "$pos" "$w" "$h"
+    elif [[ -n "$w" ]]; then
+        printf '%s,%s\n' "$pos" "$w"
+    elif [[ -n "$h" ]]; then
+        printf '%s,%s\n' "$pos" "$h"
+    else
+        printf 'center,90%%\n'
+    fi
+}
+
 # determine if the tmux server is running
 tmux_running=1
 tmux list-sessions &>/dev/null && tmux_running=0
@@ -93,15 +215,92 @@ agent_patterns=$(printf '%s,%s\n' "$DEFAULT_AGENT_PATTERNS" "$custom_agent_patte
 escaped_agent_patterns="${agent_patterns//\'/\'\\\'\'}"
 
 session_preview_cmd="tmux capture-pane -ep -t \$(echo {} | awk '{print \$1}')"
-git_preview_cmd="sh -c 'p=\"\${1/#\\~/\$HOME}\"; if command -v repowatch &>/dev/null; then repowatch --preview-helper \"\$p\"; else git -c color.status=always --no-optional-locks -C \"\$p\" status -sb 2>/dev/null && echo && git -c color.ui=always --no-optional-locks -C \"\$p\" log -n 5 --graph --pretty=format:\"%C(yellow)%h%Creset %C(cyan)%cr%Creset %s\" 2>/dev/null; fi' _ {}"
+git_preview_cmd="bash -c 'p=\"\${1/#\\~/\$HOME}\"; if command -v repowatch &>/dev/null; then repowatch --preview-helper \"\$p\"; else git -c color.status=always --no-optional-locks -C \"\$p\" status -sb 2>/dev/null && echo && git -c color.ui=always --no-optional-locks -C \"\$p\" log -n 5 --graph --pretty=format:\"%C(yellow)%h%Creset %C(cyan)%cr%Creset %s\" 2>/dev/null; fi' _ {}"
 if command -v eza &>/dev/null; then
-    dir_preview_cmd="sh -c 'p=\"\${1/#\\~/\$HOME}\"; eza ${eza_options} \"\$p\"' _ {}"
+    dir_preview_cmd="bash -c 'p=\"\${1/#\\~/\$HOME}\"; eza ${eza_options} \"\$p\"' _ {}"
 elif command -v exa &>/dev/null; then
-    dir_preview_cmd="sh -c 'p=\"\${1/#\\~/\$HOME}\"; exa ${eza_options} \"\$p\"' _ {}"
+    dir_preview_cmd="bash -c 'p=\"\${1/#\\~/\$HOME}\"; exa ${eza_options} \"\$p\"' _ {}"
 else
-    dir_preview_cmd="sh -c 'p=\"\${1/#\\~/\$HOME}\"; ls -la --color=always \"\$p\"' _ {}"
+    dir_preview_cmd="bash -c 'p=\"\${1/#\\~/\$HOME}\"; ls -la --color=always \"\$p\"' _ {}"
 fi
 preview="$session_preview_cmd 2>/dev/null || $dir_preview_cmd"
+
+secondary_preview_cmd=$(cat <<'EOF'
+bash -c '
+item="$1"
+[ -z "$item" ] && exit 0
+expand_tilde() {
+    case "$1" in
+        "~/"*) printf "%s\n" "$HOME/${1#~/}" ;;
+        "~") printf "%s\n" "$HOME" ;;
+        *) printf "%s\n" "$1" ;;
+    esac
+}
+show_dir() {
+    local d="$1"
+    local -a opts=()
+    if [ -n "${TEA_EZA_OPTIONS:-}" ]; then
+        read -ra opts <<< "$TEA_EZA_OPTIONS"
+    fi
+    if command -v eza &>/dev/null; then
+        eza "${opts[@]}" "$d"
+    elif command -v exa &>/dev/null; then
+        exa "${opts[@]}" "$d"
+    else
+        ls -la --color=always "$d"
+    fi
+}
+show_git() {
+    local d="$1"
+    if git -C "$d" rev-parse --is-inside-work-tree &>/dev/null; then
+        git -c color.status=always --no-optional-locks -C "$d" status -sb 2>/dev/null
+        echo
+        git -c color.ui=always --no-optional-locks -C "$d" log -n 5 --graph --pretty=format:"%C(yellow)%h%Creset %C(cyan)%cr%Creset %s" 2>/dev/null
+        return 0
+    fi
+    return 1
+}
+show_summary() {
+    local d="$1"
+    local files dirs
+    files=$(find "$d" -maxdepth 1 -type f 2>/dev/null | wc -l | tr -d " ")
+    dirs=$(find "$d" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | wc -l | tr -d " ")
+    printf "Directory: %s\n" "$d"
+    printf "Files: %s  Dirs: %s\n\n" "$files" "$dirs"
+    ls -la --color=always "$d" 2>/dev/null | head -n 25
+}
+case "$FZF_PROMPT" in
+    *󰊢*|**)
+        p=$(expand_tilde "$item")
+        [ -d "$p" ] && show_dir "$p"
+        ;;
+    **|**|**|**)
+        if [[ "$FZF_PROMPT" == ** && ( "$item" == /* || "$item" == "~/"* || "$item" == "~" ) ]]; then
+            p=$(expand_tilde "$item")
+            [ -d "$p" ] && { show_git "$p" || show_summary "$p"; }
+        else
+            target="${item%% *}"
+            p=$(tmux display-message -p -t "$target" "#{pane_current_path}" 2>/dev/null)
+            if [ -n "$p" ] && [ -d "$p" ]; then
+                show_git "$p" || show_dir "$p"
+            else
+                p=$(expand_tilde "$item")
+                [ -d "$p" ] && { show_git "$p" || show_summary "$p"; }
+            fi
+        fi
+        ;;
+    **|**)
+        p=$(expand_tilde "$item")
+        [ -d "$p" ] && { show_git "$p" || show_summary "$p"; }
+        ;;
+    *)
+        p=$(expand_tilde "$item")
+        [ -d "$p" ] && { show_git "$p" || show_summary "$p"; }
+        ;;
+esac
+' _ {}
+EOF
+)
 
 window_reload_cmd="tmux list-windows -a -F '#{window_activity} #{session_name}:#{window_index} #{window_name} #{pane_current_path}' | sort -nr | awk -v home=\"\$HOME\" '{ sub(\"^\" home, \"~\", \$4); n = split(\$4, segs, \"/\"); short = (n >= 2) ? segs[n-1] \"/\" segs[n] : \$4; print \$2 \" - \" \$3 \" (\" short \")\"; }'"
 pane_reload_cmd="tmux list-panes -a -F '#{window_activity} #{session_name}:#{window_index}.#{pane_index} #{pane_current_command} #{pane_current_path}' | sort -nr | awk -v home=\"\$HOME\" '{ sub(\"^\" home, \"~\", \$4); n = split(\$4, segs, \"/\"); short = (n >= 2) ? segs[n-1] \"/\" segs[n] : \$4; print \$2 \" - \" \$3 \" (\" short \")\"; }'"
@@ -110,19 +309,68 @@ session_reload_cmd="curr=\$(tmux display-message -p '#S' 2>/dev/null); tmux list
 git_reload_cmd="if command -v repowatch &>/dev/null; then repowatch --scan-helper \"$find_path\" true false $git_depth 2>/dev/null | sed '1,3d' | awk -F'\t' '\$NF ~ /^\// {print \$NF}' | sed -e \"$home_replacer\"; else fd -H -d $git_depth '^\.git$' \"$find_path\" 2>/dev/null | sed -E 's|/\.git/?$||' | sort -u | sed -e \"$home_replacer\"; fi"
 dirty_reload_cmd="if command -v repowatch &>/dev/null; then repowatch --scan-helper \"$find_path\" true true $git_depth 2>/dev/null | sed '1,3d' | awk -F'\t' '\$NF ~ /^\// {print \$NF}' | sed -e \"$home_replacer\"; else fd -H -d $git_depth '^\.git$' \"$find_path\" 2>/dev/null | sed -E 's|/\.git/?$||' | sort -u | while IFS= read -r r; do [ -n \"\$r\" ] && [ -n \"\$(git -C \"\$r\" status --porcelain 2>/dev/null)\" ] && echo \"\$r\"; done | sed -e \"$home_replacer\"; fi"
 
+build_mode_bind() {
+    local key="$1"
+    local prompt="$2"
+    local reload_cmd="$3"
+    local preview_cmd="$4"
+    local preview_win="$5"
+
+    if fzf_at_least 0.36.0 && fzf_at_least 0.74.0; then
+        local action="change-prompt($prompt)+reload-sync($reload_cmd)+change-query()+change-preview($preview_cmd)+change-preview-window($preview_win)+wait+first"
+        if fzf_at_least 0.77.0; then
+            action="${action}+refresh-preview2"
+        fi
+        printf '%s:%s\n' "$key" "$action"
+    else
+        local action="change-prompt($prompt)+reload($reload_cmd)+change-preview($preview_cmd)+change-preview-window($preview_win)"
+        if fzf_at_least 0.77.0; then
+            action="${action}+refresh-preview2"
+        fi
+        printf '%s:%s\n' "$key" "$action"
+    fi
+}
+
 t_bind="ctrl-t:abort"
 tab_bind="tab:down,btab:up"
-session_bind="ctrl-s:change-prompt(  )+reload($session_reload_cmd)+change-preview($session_preview_cmd)+change-preview-window($preview_position,85%)"
-zoxide_bind="ctrl-j:change-prompt(  )+reload(zoxide query -l | sed -e \"$home_replacer\")+change-preview($dir_preview_cmd)+change-preview-window(right)"
-find_bind="ctrl-f:change-prompt(  )+reload(fd -H -d $max_depth -t d . $find_path | sed 's|/$||')+change-preview($dir_preview_cmd)+change-preview-window(right)"
-git_bind="ctrl-g:change-prompt(󰊢  )+reload($git_reload_cmd)+change-preview($git_preview_cmd)+change-preview-window(right,60%)"
-dirty_bind="ctrl-d:change-prompt(  )+reload($dirty_reload_cmd)+change-preview($git_preview_cmd)+change-preview-window(right,60%)"
-window_bind="ctrl-w:change-prompt(  )+reload($window_reload_cmd)+change-preview($session_preview_cmd)+change-preview-window($preview_position)"
-pane_bind="ctrl-p:change-prompt(  )+reload($pane_reload_cmd)+change-preview($session_preview_cmd)+change-preview-window($preview_position)"
-agent_bind="ctrl-a:change-prompt(  )+reload($agent_reload_cmd)+change-preview($session_preview_cmd)+change-preview-window($preview_position)"
+session_bind="$(build_mode_bind "ctrl-s" "  " "$session_reload_cmd" "$session_preview_cmd" "$preview_position,85%")"
+zoxide_bind="$(build_mode_bind "ctrl-j" "  " "zoxide query -l | sed -e \"$home_replacer\"" "$dir_preview_cmd" "right")"
+find_bind="$(build_mode_bind "ctrl-f" "  " "fd -H -d $max_depth -t d . $find_path | sed 's|/$||'" "$dir_preview_cmd" "right")"
+git_bind="$(build_mode_bind "ctrl-g" "󰊢  " "$git_reload_cmd" "$git_preview_cmd" "right,60%")"
+dirty_bind="$(build_mode_bind "ctrl-d" "  " "$dirty_reload_cmd" "$git_preview_cmd" "right,60%")"
+window_bind="$(build_mode_bind "ctrl-w" "  " "$window_reload_cmd" "$session_preview_cmd" "$preview_position")"
+pane_bind="$(build_mode_bind "ctrl-p" "  " "$pane_reload_cmd" "$session_preview_cmd" "$preview_position")"
+agent_bind="$(build_mode_bind "ctrl-a" "  " "$agent_reload_cmd" "$session_preview_cmd" "$preview_position")"
+
+if fzf_at_least 0.77.0; then
+    refresh_bind="ctrl-r:refresh-preview+refresh-preview2"
+    preview2_toggle_bind="ctrl-v:toggle-preview2"
+else
+    refresh_bind="ctrl-r:refresh-preview"
+    preview2_toggle_bind=""
+fi
+
+preview_label_cmd='item={}; case "$FZF_PROMPT" in *󰊢*) echo " 󰊢 Repository ";; **) echo "  Dirty Repo ";; **) echo "  Agent Output ";; **) echo "  Pane Output ";; **) echo "  Window Output ";; **) echo "  Directory ";; **) echo "  Directory ";; *) case "$item" in /*|"~"*) echo "  Directory ";; *) echo "  Session Output ";; esac;; esac'
+preview2_label_cmd='case "$FZF_PROMPT" in *󰊢*|**) echo "  Directory ";; *) echo "  Context ";; esac'
+focus_bind=""
+if fzf_at_least 0.77.0; then
+    focus_bind="focus:bg-transform-preview-label($preview_label_cmd)+bg-transform-preview2-label($preview2_label_cmd)"
+elif fzf_at_least 0.63.0; then
+    focus_bind="focus:bg-transform-preview-label($preview_label_cmd)"
+fi
+
+if [[ "$run_type" != "serverless" ]]; then
+    click_footer_cmd='case "$FZF_CLICK_FOOTER_WORD" in "^f"|"") echo "trigger(ctrl-f)";; "^j"|"") echo "trigger(ctrl-j)";; "^g"|"󰊢") echo "trigger(ctrl-g)";; "^d"|"") echo "trigger(ctrl-d)";; "^s"|"") echo "trigger(ctrl-s)";; "^w"|"") echo "trigger(ctrl-w)";; "^p"|"") echo "trigger(ctrl-p)";; "^a"|"") echo "trigger(ctrl-a)";; "^x"|"") echo "trigger(ctrl-x)";; esac'
+else
+    click_footer_cmd='case "$FZF_CLICK_FOOTER_WORD" in "^f"|"") echo "trigger(ctrl-f)";; "^j"|"") echo "trigger(ctrl-j)";; "^g"|"󰊢") echo "trigger(ctrl-g)";; "^d"|"") echo "trigger(ctrl-d)";; "^x"|"") echo "trigger(ctrl-x)";; esac'
+fi
+click_footer_bind="click-footer:transform($click_footer_cmd)"
 
 kill_reload_cmd="if [[ \"\$FZF_PROMPT\" =~  ]]; then $window_reload_cmd; elif [[ \"\$FZF_PROMPT\" =~  ]]; then $pane_reload_cmd; elif [[ \"\$FZF_PROMPT\" =~  ]]; then $agent_reload_cmd; elif [[ \"\$FZF_PROMPT\" =~ 󰊢 ]]; then $git_reload_cmd; elif [[ \"\$FZF_PROMPT\" =~  ]]; then $dirty_reload_cmd; elif [[ \"\$FZF_PROMPT\" =~  ]]; then zoxide query -l | sed -e \"$home_replacer\"; elif [[ \"\$FZF_PROMPT\" =~  ]]; then fd -H -d $max_depth -t d . $find_path | sed 's|/$||'; else if [[ \"$include_sessions\" == \"true\" ]]; then $session_reload_cmd; fi; zoxide query -l | sed -e \"$home_replacer\"; fi"
 kill_bind="ctrl-x:execute-silent(target=\$(echo {} | awk '{print \$1}'); if [[ \$target =~ ^([^:]+):([0-9]+)\.([0-9]+) ]]; then tmux kill-pane -t \$target; elif [[ \$target =~ ^([^:]+):([0-9]+)$ ]]; then tmux kill-window -t \$target; elif [[ ! \$target =~ / ]] && tmux has-session -t \$target 2>/dev/null; then tmux kill-session -t \$target; fi)+reload($kill_reload_cmd)"
+if fzf_at_least 0.77.0; then
+    kill_bind="${kill_bind}+refresh-preview2"
+fi
 
 get_sessions_by_last_used() {
     local current_session
@@ -314,7 +562,13 @@ KEYBINDINGS (Interactive mode):
     Ctrl+p         Pane mode (existing panes)
     Ctrl+a         Agent mode (running AI agents)
     Ctrl+x         Kill highlighted item (session, window, or pane)
+    Ctrl+v         Toggle secondary context preview (fzf 0.77+)
+    Ctrl+r         Refresh preview(s)
     Ctrl+t         Toggle tea
+
+Note: fzf 0.77+ unlocks dual previews (--preview2), dynamic labels,
+      live Agent mode refresh (every 2s), atomic mode switching,
+      and a clickable footer.
 
 For more information, see: https://github.com/2kabhishek/tmux-tea
 EOF
@@ -417,9 +671,9 @@ if [[ $# -ge 1 ]]; then
     fi
     exit 0
 else
-    nth_opts=""
+    nth_opts=()
     if [[ "$initial_mode" == "default" || "$initial_mode" == "zoxide" || "$initial_mode" == "find" || "$initial_mode" == "git" || "$initial_mode" == "dirty" ]]; then
-        nth_opts="--delimiter=/ --with-nth=$show_nth --keep-right"
+        nth_opts=(--delimiter=/ --with-nth="$show_nth" --keep-right)
     fi
 
     if [[ "$initial_mode" == "session" ]]; then
@@ -460,29 +714,105 @@ else
         init_preview="$preview"
     fi
 
-    case $run_type in
-    attached)
-        result=$(echo "$init_results" | fzf-tmux \
-            --bind "$find_bind" --bind "$session_bind" --bind "$tab_bind" --bind "$window_bind" --bind "$pane_bind" --bind "$agent_bind" --bind "$git_bind" --bind "$dirty_bind" --bind "$t_bind" \
-            --bind "$zoxide_bind" --bind "$kill_bind" --border-label "$BORDER_LABEL" --header "$HEADER" \
-            --no-sort --cycle $nth_opts --prompt "$init_prompt" --marker "$MARKER" \
-            --preview "$init_preview" --preview-window="$preview_position",75% "$fzf_tmux_options" --layout="$layout")
-        ;;
-    detached)
-        result=$(echo "$init_results" | fzf \
-            --bind "$find_bind" --bind "$session_bind" --bind "$tab_bind" --bind "$window_bind" --bind "$pane_bind" --bind "$agent_bind" --bind "$git_bind" --bind "$dirty_bind" --bind "$t_bind" \
-            --bind "$zoxide_bind" --bind "$kill_bind" --border-label "$BORDER_LABEL" --header "$HEADER" \
-            --no-sort --cycle $nth_opts --prompt "$init_prompt" --marker "$MARKER" \
-            --preview "$init_preview" --preview-window="$preview_position",75% --layout="$layout")
-        ;;
-    serverless)
-        result=$(echo "$init_results" | fzf \
-            --bind "$find_bind" --bind "$tab_bind" --bind "$zoxide_bind" --bind "$git_bind" --bind "$dirty_bind" --bind "$kill_bind" --bind "$t_bind" \
-            --border-label "$BORDER_LABEL" --header "$HEADER" --no-sort --cycle $nth_opts \
-            --prompt "$init_prompt" --marker "$MARKER" --preview "$init_preview" \
-            --preview-window="$preview_position",75% --layout="$layout")
-        ;;
-    esac
+    fzf_args=(
+        --bind "$find_bind"
+        --bind "$tab_bind"
+        --bind "$zoxide_bind"
+        --bind "$git_bind"
+        --bind "$dirty_bind"
+        --bind "$kill_bind"
+        --bind "$refresh_bind"
+        --bind "$t_bind"
+        --border-label "$BORDER_LABEL"
+        --no-sort
+        --cycle
+        "${nth_opts[@]}"
+        --prompt "$init_prompt"
+        --marker "$MARKER"
+        --preview "$init_preview"
+        --preview-window="${preview_position},75%"
+        --layout="$layout"
+    )
+
+    if [[ "$run_type" != "serverless" ]]; then
+        fzf_args+=(
+            --bind "$session_bind"
+            --bind "$window_bind"
+            --bind "$pane_bind"
+            --bind "$agent_bind"
+        )
+    fi
+
+    if fzf_at_least 0.52.0; then
+        fzf_args+=(--highlight-line)
+    fi
+
+    if ! fzf_has_custom_color; then
+        if fzf_at_least 0.52.0; then
+            fzf_args+=(--color="hl:reverse,hl+:bold:reverse,selected-hl:reverse")
+        else
+            fzf_args+=(--color="hl:reverse,hl+:bold:reverse")
+        fi
+    fi
+
+    if fzf_at_least 0.60.0; then
+        # Use '..' rather than '-1' because delimiter='/' (path modes) and
+        # whitespace-separated pane/window targets would be truncated by '-1'.
+        fzf_args+=(--accept-nth=..)
+    fi
+
+    if fzf_at_least 0.61.0; then
+        fzf_args+=(--ghost="Jump to session, repo, or pane...")
+    fi
+
+    if fzf_at_least 0.63.0; then
+        fzf_args+=(--footer "$HEADER" --footer-border=inline)
+    else
+        fzf_args+=(--header "$HEADER")
+    fi
+
+    if fzf_at_least 0.65.0; then
+        fzf_args+=(--bind "$click_footer_bind")
+    fi
+
+    if fzf_at_least 0.71.0; then
+        if [[ ${#nth_opts[@]} -gt 0 ]]; then
+            fzf_args+=(--track --id-nth=..)
+        else
+            fzf_args+=(--track --id-nth=1)
+        fi
+    fi
+
+    if fzf_at_least 0.73.0 && [[ "$initial_mode" == "agent" ]]; then
+        fzf_args+=(--bind "every(2):refresh-preview")
+    fi
+
+    if [[ -n "$focus_bind" ]]; then
+        fzf_args+=(--bind "$focus_bind")
+    fi
+
+    if fzf_at_least 0.77.0; then
+        fzf_args+=(
+            --preview-label="  Preview "
+            --preview2 "$secondary_preview_cmd"
+            --preview2-window="40%:wrap:border-top"
+            --preview2-label="  Context "
+            --bind "$preview2_toggle_bind"
+        )
+    fi
+
+    export TEA_EZA_OPTIONS="$eza_options"
+
+    if fzf_at_least 0.71.0; then
+        popup_opts="$(translate_fzf_tmux_opts "$fzf_tmux_options")"
+        fzf_args+=(--popup="$popup_opts")
+        result=$(if [[ -n "$init_results" ]]; then printf '%s\n' "$init_results"; fi | fzf "${fzf_args[@]}")
+    elif [[ "$run_type" == "attached" ]]; then
+        read -ra fzf_tmux_flag_arr <<<"$fzf_tmux_options"
+        result=$(if [[ -n "$init_results" ]]; then printf '%s\n' "$init_results"; fi | fzf-tmux "${fzf_tmux_flag_arr[@]}" "${fzf_args[@]}")
+    else
+        result=$(if [[ -n "$init_results" ]]; then printf '%s\n' "$init_results"; fi | fzf "${fzf_args[@]}")
+    fi
 fi
 
 [[ -n "$result" ]] || exit 0
