@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test:
+    name: Lint and Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bats shellcheck tmux
+
+      - name: Check bash syntax
+        run: bash -n bin/tea.sh
+
+      - name: Run shellcheck
+        run: shellcheck -S warning bin/tea.sh
+
+      - name: Run bats tests
+        run: bats --print-output-on-failure tests/

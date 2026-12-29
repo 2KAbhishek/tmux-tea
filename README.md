@@ -37,7 +37,7 @@ It's a one key solution to all your tmux session needs.
 
 - **Fuzzy Search**: Integrations with fzf for intuitive session selection
 - **Smart Session Management**: Integrations with tmuxinator for session specific configs
-- **Session Previews**: Dual previews (primary + prompt-aware `--preview2` context pane on `fzf 0.77+`) for sessions, AI agents (with live 2s refresh in `tea -a` on `fzf 0.73+`), git repositories, and directory contents
+- **Session Previews**: Dual previews (primary + prompt-aware `--preview2` context pane on `fzf 0.77+`) for sessions, AI agents (with live 2s refresh in `tea -a`), git repositories, and directory contents
 - **Git & Repowatch Integration**: Direct repository switching and dirty project filtering
 - **Zoxide Integration**: Directory-based session creation with smart directory jumping
 - **Multiple Session Support**: Open multiple sessions at once by passing multiple arguments
@@ -133,10 +133,10 @@ tea ~/code/frontend backend-service ~/docs
 - <kbd>Ctrl</kbd>+<kbd>a</kbd> - Agent mode (running AI agents)
 - <kbd>Ctrl</kbd>+<kbd>x</kbd> - Kill highlighted item (session, window, or pane)
 - <kbd>Ctrl</kbd>+<kbd>v</kbd> - Toggle secondary context preview (`fzf 0.77+`)
-- <kbd>Ctrl</kbd>+<kbd>r</kbd> - Refresh preview(s)
+- <kbd>Ctrl</kbd>+<kbd>r</kbd> - Refresh preview(s) (`fzf 0.77+`)
 - <kbd>Ctrl</kbd>+<kbd>t</kbd> - Toggle tea / exit
 
-On `fzf 0.65+`, mode shortcuts and icons in the inline footer are also clickable. In `tea -a` (Agent mode), the preview automatically refreshes every 2 seconds on `fzf 0.73+`. On `fzf 0.71+`, tea uses native `--popup` (translating `FZF_TMUX_OPTS`, default `center,90%`) and falls back to `fzf-tmux` on older versions.
+On `fzf 0.77+`, tea enables built-in `--popup` (translating `FZF_TMUX_OPTS`, default `center,90%`), dual previews (`--preview2`), clickable inline footer, cursor tracking, atomic mode switching, and live 2-second preview refresh in `tea -a` (Agent mode). Older `fzf` versions cleanly fall back to `fzf-tmux` (when attached in tmux) and classic single-preview `--header` mode.
 
 ### ⚙️ Configuration
 

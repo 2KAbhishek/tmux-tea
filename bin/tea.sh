@@ -53,6 +53,11 @@ fzf_at_least() {
     fi
 }
 
+has_fzf_077=false
+if fzf_at_least 0.77.0; then
+    has_fzf_077=true
+fi
+
 fzf_has_custom_color() {
     if [[ "${FZF_DEFAULT_OPTS:-}" == *"--color"* ]]; then
         return 0
@@ -316,18 +321,12 @@ build_mode_bind() {
     local preview_cmd="$4"
     local preview_win="$5"
 
-    if fzf_at_least 0.36.0 && fzf_at_least 0.74.0; then
-        local action="change-prompt($prompt)+reload-sync($reload_cmd)+change-query()+change-preview($preview_cmd)+change-preview-window($preview_win)+wait+first"
-        if fzf_at_least 0.77.0; then
-            action="${action}+refresh-preview2"
-        fi
-        printf '%s:%s\n' "$key" "$action"
+    if [[ "$has_fzf_077" == "true" ]]; then
+        printf '%s:change-prompt(%s)+reload-sync(%s)+change-query()+change-preview(%s)+change-preview-window(%s)+wait+first+refresh-preview2\n' \
+            "$key" "$prompt" "$reload_cmd" "$preview_cmd" "$preview_win"
     else
-        local action="change-prompt($prompt)+reload($reload_cmd)+change-preview($preview_cmd)+change-preview-window($preview_win)"
-        if fzf_at_least 0.77.0; then
-            action="${action}+refresh-preview2"
-        fi
-        printf '%s:%s\n' "$key" "$action"
+        printf '%s:change-prompt(%s)+reload(%s)+change-preview(%s)+change-preview-window(%s)\n' \
+            "$key" "$prompt" "$reload_cmd" "$preview_cmd" "$preview_win"
     fi
 }
 
@@ -342,21 +341,16 @@ window_bind="$(build_mode_bind "ctrl-w" "  " "$window_reload_cmd" "$sessio
 pane_bind="$(build_mode_bind "ctrl-p" "  " "$pane_reload_cmd" "$session_preview_cmd" "$preview_position")"
 agent_bind="$(build_mode_bind "ctrl-a" "  " "$agent_reload_cmd" "$session_preview_cmd" "$preview_position")"
 
-if fzf_at_least 0.77.0; then
-    refresh_bind="ctrl-r:refresh-preview+refresh-preview2"
-    preview2_toggle_bind="ctrl-v:toggle-preview2"
-else
-    refresh_bind="ctrl-r:refresh-preview"
-    preview2_toggle_bind=""
-fi
-
 preview_label_cmd='item={}; case "$FZF_PROMPT" in *󰊢*) echo " 󰊢 Repository ";; **) echo "  Dirty Repo ";; **) echo "  Agent Output ";; **) echo "  Pane Output ";; **) echo "  Window Output ";; **) echo "  Directory ";; **) echo "  Directory ";; *) case "$item" in /*|"~"*) echo "  Directory ";; *) echo "  Session Output ";; esac;; esac'
 preview2_label_cmd='case "$FZF_PROMPT" in *󰊢*|**) echo "  Directory ";; *) echo "  Context ";; esac'
+
+refresh_bind=""
+preview2_toggle_bind=""
 focus_bind=""
-if fzf_at_least 0.77.0; then
+if [[ "$has_fzf_077" == "true" ]]; then
+    refresh_bind="ctrl-r:refresh-preview+refresh-preview2"
+    preview2_toggle_bind="ctrl-v:toggle-preview2"
     focus_bind="focus:bg-transform-preview-label($preview_label_cmd)+bg-transform-preview2-label($preview2_label_cmd)"
-elif fzf_at_least 0.63.0; then
-    focus_bind="focus:bg-transform-preview-label($preview_label_cmd)"
 fi
 
 if [[ "$run_type" != "serverless" ]]; then
@@ -368,7 +362,7 @@ click_footer_bind="click-footer:transform($click_footer_cmd)"
 
 kill_reload_cmd="if [[ \"\$FZF_PROMPT\" =~  ]]; then $window_reload_cmd; elif [[ \"\$FZF_PROMPT\" =~  ]]; then $pane_reload_cmd; elif [[ \"\$FZF_PROMPT\" =~  ]]; then $agent_reload_cmd; elif [[ \"\$FZF_PROMPT\" =~ 󰊢 ]]; then $git_reload_cmd; elif [[ \"\$FZF_PROMPT\" =~  ]]; then $dirty_reload_cmd; elif [[ \"\$FZF_PROMPT\" =~  ]]; then zoxide query -l | sed -e \"$home_replacer\"; elif [[ \"\$FZF_PROMPT\" =~  ]]; then fd -H -d $max_depth -t d . $find_path | sed 's|/$||'; else if [[ \"$include_sessions\" == \"true\" ]]; then $session_reload_cmd; fi; zoxide query -l | sed -e \"$home_replacer\"; fi"
 kill_bind="ctrl-x:execute-silent(target=\$(echo {} | awk '{print \$1}'); if [[ \$target =~ ^([^:]+):([0-9]+)\.([0-9]+) ]]; then tmux kill-pane -t \$target; elif [[ \$target =~ ^([^:]+):([0-9]+)$ ]]; then tmux kill-window -t \$target; elif [[ ! \$target =~ / ]] && tmux has-session -t \$target 2>/dev/null; then tmux kill-session -t \$target; fi)+reload($kill_reload_cmd)"
-if fzf_at_least 0.77.0; then
+if [[ "$has_fzf_077" == "true" ]]; then
     kill_bind="${kill_bind}+refresh-preview2"
 fi
 
@@ -563,12 +557,12 @@ KEYBINDINGS (Interactive mode):
     Ctrl+a         Agent mode (running AI agents)
     Ctrl+x         Kill highlighted item (session, window, or pane)
     Ctrl+v         Toggle secondary context preview (fzf 0.77+)
-    Ctrl+r         Refresh preview(s)
+    Ctrl+r         Refresh preview(s) (fzf 0.77+)
     Ctrl+t         Toggle tea
 
-Note: fzf 0.77+ unlocks dual previews (--preview2), dynamic labels,
-      live Agent mode refresh (every 2s), atomic mode switching,
-      and a clickable footer.
+Note: fzf 0.77+ unlocks built-in --popup, dual previews (--preview2),
+      dynamic labels, live Agent mode refresh (every 2s), atomic mode
+      switching, clickable footer, and cursor tracking.
 
 For more information, see: https://github.com/2kabhishek/tmux-tea
 EOF
@@ -609,6 +603,10 @@ process_argument() {
         return 1
     fi
 }
+
+if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
+    return 0
+fi
 
 initial_mode="default"
 
@@ -721,7 +719,6 @@ else
         --bind "$git_bind"
         --bind "$dirty_bind"
         --bind "$kill_bind"
-        --bind "$refresh_bind"
         --bind "$t_bind"
         --border-label "$BORDER_LABEL"
         --no-sort
@@ -743,74 +740,50 @@ else
         )
     fi
 
-    if fzf_at_least 0.52.0; then
-        fzf_args+=(--highlight-line)
-    fi
-
-    if ! fzf_has_custom_color; then
-        if fzf_at_least 0.52.0; then
-            fzf_args+=(--color="hl:reverse,hl+:bold:reverse,selected-hl:reverse")
-        else
-            fzf_args+=(--color="hl:reverse,hl+:bold:reverse")
-        fi
-    fi
-
-    if fzf_at_least 0.60.0; then
-        # Use '..' rather than '-1' because delimiter='/' (path modes) and
-        # whitespace-separated pane/window targets would be truncated by '-1'.
-        fzf_args+=(--accept-nth=..)
-    fi
-
-    if fzf_at_least 0.61.0; then
-        fzf_args+=(--ghost="Jump to session, repo, or pane...")
-    fi
-
-    if fzf_at_least 0.63.0; then
-        if fzf_at_least 0.72.0; then
-            fzf_args+=(--footer "$HEADER" --footer-border=inline)
-        else
-            fzf_args+=(--footer "$HEADER" --footer-border=line)
-        fi
-    else
-        fzf_args+=(--header "$HEADER")
-    fi
-
-    if fzf_at_least 0.65.0; then
-        fzf_args+=(--bind "$click_footer_bind")
-    fi
-
-    if fzf_at_least 0.71.0; then
+    if [[ "$has_fzf_077" == "true" ]]; then
+        id_nth=1
         if [[ ${#nth_opts[@]} -gt 0 ]]; then
-            fzf_args+=(--track --id-nth=..)
-        else
-            fzf_args+=(--track --id-nth=1)
+            id_nth=..
         fi
-    fi
 
-    if fzf_at_least 0.73.0 && [[ "$initial_mode" == "agent" ]]; then
-        fzf_args+=(--bind "every(2):refresh-preview")
-    fi
-
-    if [[ -n "$focus_bind" ]]; then
-        fzf_args+=(--bind "$focus_bind")
-    fi
-
-    if fzf_at_least 0.35.0; then
-        fzf_args+=(--preview-label="  Preview ")
-    fi
-
-    if fzf_at_least 0.77.0; then
         fzf_args+=(
+            --highlight-line
+            # Use '..' rather than '-1' because delimiter='/' (path modes) and
+            # whitespace-separated pane/window targets would be truncated by '-1'.
+            --accept-nth=..
+            --ghost="Jump to session, repo, or pane..."
+            --footer "$HEADER"
+            --footer-border=inline
+            --bind "$click_footer_bind"
+            --track
+            --id-nth="$id_nth"
+            --bind "$focus_bind"
+            --preview-label="  Preview "
             --preview2 "$secondary_preview_cmd"
             --preview2-window="40%:wrap:border-top"
             --preview2-label="  Context "
             --bind "$preview2_toggle_bind"
+            --bind "$refresh_bind"
         )
+
+        if [[ "$initial_mode" == "agent" ]]; then
+            fzf_args+=(--bind "every(2):refresh-preview")
+        fi
+
+        if ! fzf_has_custom_color; then
+            fzf_args+=(--color="hl:reverse,hl+:bold:reverse,selected-hl:reverse")
+        fi
+    else
+        fzf_args+=(--header "$HEADER")
+
+        if ! fzf_has_custom_color; then
+            fzf_args+=(--color="hl:reverse,hl+:bold:reverse")
+        fi
     fi
 
     export TEA_EZA_OPTIONS="$eza_options"
 
-    if fzf_at_least 0.71.0; then
+    if [[ "$has_fzf_077" == "true" ]]; then
         popup_opts="$(translate_fzf_tmux_opts "$fzf_tmux_options")"
         fzf_args+=(--popup="$popup_opts")
         result=$(if [[ -n "$init_results" ]]; then printf '%s\n' "$init_results"; fi | fzf "${fzf_args[@]}")
