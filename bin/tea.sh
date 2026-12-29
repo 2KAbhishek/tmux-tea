@@ -766,7 +766,11 @@ else
     fi
 
     if fzf_at_least 0.63.0; then
-        fzf_args+=(--footer "$HEADER" --footer-border=inline)
+        if fzf_at_least 0.72.0; then
+            fzf_args+=(--footer "$HEADER" --footer-border=inline)
+        else
+            fzf_args+=(--footer "$HEADER" --footer-border=line)
+        fi
     else
         fzf_args+=(--header "$HEADER")
     fi
@@ -791,9 +795,12 @@ else
         fzf_args+=(--bind "$focus_bind")
     fi
 
+    if fzf_at_least 0.35.0; then
+        fzf_args+=(--preview-label="  Preview ")
+    fi
+
     if fzf_at_least 0.77.0; then
         fzf_args+=(
-            --preview-label="  Preview "
             --preview2 "$secondary_preview_cmd"
             --preview2-window="40%:wrap:border-top"
             --preview2-label="  Context "
