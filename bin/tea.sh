@@ -15,6 +15,8 @@ readonly PROMPT='  '
 readonly MARKER=''
 readonly BORDER_LABEL='   tmux-tea   '
 readonly HEADER='^f   ^j   ^g 󰊢  ^d   ^s   ^w   ^p   ^a   ^x   '
+readonly FOOTER_077=$'^f  find · ^j  zox · ^g 󰊢 git · ^d  dirty · ^s  sess · ^w  win\n^p  pane · ^a  agent · ^x  kill · ^v  ctx · ^r 󰑓 rfrsh · ^t 󰗼 quit'
+readonly FOOTER_077_SERVERLESS=$'^f  find · ^j  zox · ^g 󰊢 git · ^d  dirty\n^x  kill · ^v  ctx · ^r 󰑓 rfrsh · ^t 󰗼 quit'
 
 # home path fix for sed
 home_replacer=""
@@ -354,9 +356,9 @@ if [[ "$has_fzf_077" == "true" ]]; then
 fi
 
 if [[ "$run_type" != "serverless" ]]; then
-    click_footer_cmd='case "$FZF_CLICK_FOOTER_WORD" in "^f"|"") echo "trigger(ctrl-f)";; "^j"|"") echo "trigger(ctrl-j)";; "^g"|"󰊢") echo "trigger(ctrl-g)";; "^d"|"") echo "trigger(ctrl-d)";; "^s"|"") echo "trigger(ctrl-s)";; "^w"|"") echo "trigger(ctrl-w)";; "^p"|"") echo "trigger(ctrl-p)";; "^a"|"") echo "trigger(ctrl-a)";; "^x"|"") echo "trigger(ctrl-x)";; esac'
+    click_footer_cmd='case "$FZF_CLICK_FOOTER_WORD" in "^f"|"") echo "trigger(ctrl-f)";; "^j"|"") echo "trigger(ctrl-j)";; "^g"|"󰊢") echo "trigger(ctrl-g)";; "^d"|"") echo "trigger(ctrl-d)";; "^s"|"") echo "trigger(ctrl-s)";; "^w"|"") echo "trigger(ctrl-w)";; "^p"|"") echo "trigger(ctrl-p)";; "^a"|"") echo "trigger(ctrl-a)";; "^x"|"") echo "trigger(ctrl-x)";; "^v"|"") echo "trigger(ctrl-v)";; "^r"|"󰑓") echo "trigger(ctrl-r)";; "^t"|"󰗼") echo "trigger(ctrl-t)";; esac'
 else
-    click_footer_cmd='case "$FZF_CLICK_FOOTER_WORD" in "^f"|"") echo "trigger(ctrl-f)";; "^j"|"") echo "trigger(ctrl-j)";; "^g"|"󰊢") echo "trigger(ctrl-g)";; "^d"|"") echo "trigger(ctrl-d)";; "^x"|"") echo "trigger(ctrl-x)";; esac'
+    click_footer_cmd='case "$FZF_CLICK_FOOTER_WORD" in "^f"|"") echo "trigger(ctrl-f)";; "^j"|"") echo "trigger(ctrl-j)";; "^g"|"󰊢") echo "trigger(ctrl-g)";; "^d"|"") echo "trigger(ctrl-d)";; "^x"|"") echo "trigger(ctrl-x)";; "^v"|"") echo "trigger(ctrl-v)";; "^r"|"󰑓") echo "trigger(ctrl-r)";; "^t"|"󰗼") echo "trigger(ctrl-t)";; esac'
 fi
 click_footer_bind="click-footer:transform($click_footer_cmd)"
 
@@ -746,21 +748,28 @@ else
             id_nth=..
         fi
 
+        footer_text="$FOOTER_077"
+        if [[ "$run_type" == "serverless" ]]; then
+            footer_text="$FOOTER_077_SERVERLESS"
+        fi
+
         fzf_args+=(
             --highlight-line
+            --list-border=rounded
             # Use '..' rather than '-1' because delimiter='/' (path modes) and
             # whitespace-separated pane/window targets would be truncated by '-1'.
             --accept-nth=..
             --ghost="Jump to session, repo, or pane..."
-            --footer "$HEADER"
+            --footer "$footer_text"
             --footer-border=inline
             --bind "$click_footer_bind"
             --track
             --id-nth="$id_nth"
             --bind "$focus_bind"
+            --preview-window="${preview_position},75%:border-rounded"
             --preview-label="  Preview "
             --preview2 "$secondary_preview_cmd"
-            --preview2-window="40%:wrap:border-top"
+            --preview2-window="40%:wrap:border-rounded"
             --preview2-label="  Context "
             --bind "$preview2_toggle_bind"
             --bind "$refresh_bind"
