@@ -15,8 +15,8 @@ readonly PROMPT='  '
 readonly MARKER=''
 readonly BORDER_LABEL='   tmux-tea   '
 readonly HEADER='^f   ^j   ^g 󰊢  ^d   ^s   ^w   ^p   ^a   ^x   '
-readonly FOOTER_077=$'^f  find · ^j  zox · ^g 󰊢 git · ^d  dirty · ^s  sess · ^w  win\n^p  pane · ^a  agent · ^x  kill · ^v  ctx · ^r 󰑓 rfrsh · ^t 󰗼 quit'
-readonly FOOTER_077_SERVERLESS=$'^f  find · ^j  zox · ^g 󰊢 git · ^d  dirty\n^x  kill · ^v  ctx · ^r 󰑓 rfrsh · ^t 󰗼 quit'
+readonly FOOTER_077=$'^f  find · ^j  zox   · ^g 󰊢 git  · ^d  dirty · ^s  sess  · ^w  win\n^p  pane · ^a  agent · ^x  kill · ^v  ctx   · ^r 󰑓 rfrsh · ^t 󰗼 quit'
+readonly FOOTER_077_SERVERLESS=$'^f  find · ^j  zox · ^g 󰊢 git   · ^d  dirty\n^x  kill · ^v  ctx · ^r 󰑓 rfrsh · ^t 󰗼 quit'
 
 # home path fix for sed
 home_replacer=""
